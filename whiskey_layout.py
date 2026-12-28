@@ -19,6 +19,12 @@ def frame(body, name=''):
     <small>Premium Whiskey Discoveries<br>© 2026 Whiskey Guide. All rights reserved.</small></div></footer>'''
 
 
+def normalize_article_paragraphs(body):
+    """Keep authored line breaks; only blank lines form separate prose paragraphs."""
+    body = re.sub(r'(?m)^([ \t]*)(<strong>[^\r\n]*?)\r?$', r'\1<p>\2</p>', body)
+    return re.sub(r'</p>\r?\n[ \t]*<p>', '<br>\n', body)
+
+
 def reading(body, cover='', related=''):
     links = []
     def anchor(match):
