@@ -1,0 +1,119 @@
+*{box-sizing:border-box}
+body{margin:0;background:#faf8f2;color:#182e28;font:16px/1.9 "Yu Gothic Medium","Meiryo",sans-serif;--amber:#91511f;--line:#d6cfbe;--min:"Yu Mincho","YuMincho",serif}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--amber)}
+img{display:block;width:100%;height:100%;object-fit:cover}
+.width{width:min(1180px,90%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+.bar,footer .width,nav{display:flex;align-items:center;justify-content:space-between}
+.bar{height:88px}
+.logo{font:bold 37px Georgia;letter-spacing:-2px}
+.logo i{color:var(--amber);font-weight:400}
+nav{gap:30px;font-size:14px;font-weight:bold}
+nav a[aria-current]{box-shadow:0 2px var(--amber);color:var(--amber)}
+details{display:none}
+.sr{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.feature,.cover{display:grid;grid-template-columns:55% 45%;margin:40px auto 64px;align-items:center}
+.feature{background:#efe9dc}
+.photo{overflow:hidden;aspect-ratio:1.55}
+.feature .photo{aspect-ratio:auto;height:100%;min-height:478px;position:relative}
+.feature img{position:absolute;object-position:50% 57%}
+.photo img{transition:transform .5s}
+a:hover .photo img{transform:scale(1.035)}
+.copy{padding:48px 10%}
+small,.tag{font:600 12px/1.6 Georgia,"Yu Gothic",sans-serif;letter-spacing:.15em;color:var(--amber)}
+.copy small:before,.tag:before{content:"";display:inline-block;background:currentColor;width:36px;height:1px;vertical-align:middle;margin-right:14px}
+h1,h2,h3{font-family:var(--min);line-height:1.55;margin:0;text-wrap:pretty}
+.copy h2{font-size:clamp(32px,3.36vw,49px);line-height:1.45;margin:24px 0 18px;letter-spacing:-.045em}
+.copy p{margin:0;color:#49483d;line-height:2}
+.copy b,.jump{display:inline-block;font-size:14px;letter-spacing:.08em;border-bottom:1px solid;padding-bottom:5px;margin-top:30px}
+section{margin-bottom:80px}
+section h2{display:flex;align-items:center;font-size:29px;gap:23px;margin-bottom:24px}
+section h2:after{content:"";height:1px;background:var(--line);flex:1}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.tile .photo{margin-bottom:15px;background:#eeeae0}
+.tile .pic1,.tile .pic2,.tile .pic3,.bottle img{object-fit:contain;mix-blend-mode:multiply;padding:12px}
+.tag:before{width:19px;margin-right:9px}
+.tile h3{font-size:22px;margin:6px 0}
+.tile p,.end,.notice{font-size:14px;color:#635e54;margin:10px 0}
+.end{text-align:center}
+footer{background:#172f29;color:white;padding:48px 0;margin-top:60px}
+footer i,footer small{color:#deb680!important}
+footer small{text-align:right;font-weight:400}
+.cover{grid-template-columns:1fr 46%;gap:6%;border-bottom:1px solid var(--line);padding-bottom:40px;margin-bottom:48px}
+.cover h1{font-size:clamp(28px,2.75vw,41px);margin-top:24px}
+.cover>div+div{height:380px;background:#efebe1}
+.cover img{object-position:center 55%}
+.reading{display:grid;grid-template-columns:26% 65%;gap:8%;max-width:1070px;margin:auto}
+aside{align-self:start;border-top:2px solid;padding:18px 0}
+aside a{display:block;padding:13px 0;border-bottom:1px solid var(--line);font-size:14px}
+article{min-width:0;max-width:705px;margin:0 auto 80px;font-size:17px;line-height:2.05;color:#302e28;overflow-wrap:anywhere}
+main>article{padding-top:45px}
+article p{margin:0 0 1.2em}
+article h2{font-size:26px;margin:2em 0 1em;padding-top:20px;border-top:1px solid var(--line);scroll-margin:25px}
+article h3{margin:30px 0 15px}
+hr{display:none}
+article strong{background:linear-gradient(transparent 72%,#efdfbf 0)}
+article ul{background:#f1ecde;padding:22px 22px 22px 44px}
+.product-card{display:flex;align-items:center;gap:20px;background:white;padding:20px;font-size:14px;color:#65594c;flex-wrap:wrap}
+.product-card img{width:140px;height:140px;object-fit:contain}
+article .content-image{height:auto;max-width:440px;margin:24px auto}
+
+@media(max-width:1000px){.bar>nav{display:none}
+details{display:block;position:relative;z-index:3;font-size:14px}
+summary{cursor:pointer;list-style:none}
+summary:after{content:" ☰"}
+nav{position:absolute;right:0;top:38px;background:#faf8f2;box-shadow:0 8px 25px #0002;padding:20px;display:grid;grid-template-columns:1fr 1fr;width:300px;gap:17px}
+.feature{grid-template-columns:1fr 1fr}
+.copy{padding:32px 7%}
+.copy h2{font-size:3.55vw}
+.feature .photo{min-height:370px}
+.tiles{gap:20px}
+}
+
+@media(max-width:760px){.logo{font-size:28px}
+.bar{height:66px}
+.feature,.cover,.tiles,.reading,footer .width{display:block}
+.feature,.cover{margin:20px 0 38px}
+.feature .photo{min-height:0;aspect-ratio:1.42}
+.copy{padding:22px 23px 25px}
+.copy h2{font-size:min(8.35vw,40px);margin:12px 0}
+.copy p{font-size:15px;line-height:1.85}
+.copy b{margin-top:17px}
+section h2{font-size:22px;gap:12px;margin-bottom:16px}
+small{font-size:10px}
+.tile{display:block;margin-bottom:32px}
+.tile h3{font-size:20px}
+.tile .photo{margin-bottom:8px}
+section{margin-bottom:40px}
+.cover h1{font-size:clamp(23px,6.45vw,32px);margin:12px 0 20px}
+.cover>div+div{height:auto;aspect-ratio:1.45}
+.cover{padding-bottom:0;border:none;margin-bottom:24px}
+.jump{display:none}
+aside{margin:0 0 30px;padding:10px 0}
+aside a{padding:8px 0}
+article{font-size:16px;line-height:2}
+article h2{font-size:22px}
+footer small{display:block;text-align:left;margin-top:16px}
+.product-card img{width:94px;height:94px}
+}
+.scene,.photo:has(.pic7){position:relative}
+.scene:after,.feature .photo:after,.photo:has(.pic7):after{content:"写真はイメージです";position:absolute;bottom:0;right:0;color:white;background:#181a16b8;font-size:11px;padding:3px 10px}
+.cover h1 span{display:inline-block}
+.copy p{text-wrap:balance}
+
+.intro{max-width:900px;margin:48px auto;border-bottom:1px solid var(--line);padding-bottom:32px}
+
+.intro h1{font-size:clamp(24px,3vw,40px)}
+.article-label,.card-number,.ornament{color:var(--amber)}
+
+.ornament{text-align:center;margin:32px auto}
+.badge{margin-right:15px}
+
+.btn,.btn-amazon,.btn-cta{display:inline-block;color:#fff;background:#254737;padding:10px 16px;font-weight:bold}
+
+.btn:hover,.btn-amazon:hover,.btn-cta:hover{background:#653e20;color:white}
+
+.btn-sub{display:block;font-size:13px}
+.whiskey-card h2{margin-top:0}
+

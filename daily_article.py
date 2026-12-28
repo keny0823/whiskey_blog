@@ -16,6 +16,7 @@ from datetime import date
 from pathlib import Path
 
 # generate_articles.py のテンプレート部品を再利用
+from whiskey_layout import standalone
 from generate_articles import (
     CSS,
     amazon_search_url,
@@ -910,42 +911,7 @@ def build_html(article: dict) -> str:
     card_html = build_whiskey_cards(article["whiskies"])
     lead_html = build_lead(article["lead"])
 
-    return f"""<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{page_title} | Gentleman's Whiskey Guide</title>
-    <meta name="description" content="{page_title}。ウイスキー選びに迷ったらここへ。Amazonで今すぐチェック。">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif+JP:wght@300;400;600&display=swap" rel="stylesheet">
-    <style>
-{CSS}
-    </style>
-</head>
-<body>
-
-    <header>
-        <div class="header-rule">
-            <span class="header-diamond">&#x25C6; &#x25C6; &#x25C6;</span>
-        </div>
-        <a href="index.html" class="site-title">Gentleman&#x2019;s Whiskey Guide</a>
-        <p class="site-tagline">For the Discerning Palate</p>
-        <div class="header-rule-bottom">
-            <span>&#x25C6; &#x25C6; &#x25C6;</span>
-        </div>
-    </header>
-
-    <nav>
-        <ul>
-            <li><a href="index.html">Home</a></li>
-            <li><a href="product.html">&#x96FB;&#x5B50;&#x66F8;&#x7C4D;&#xFF08;&#x5546;&#x54C1;&#xFF09;</a></li>
-        </ul>
-    </nav>
-
-    <div class="container">
-        <article>
+    content = standalone(f"""
 
             <div class="article-label">
                 <span class="badge">{article['badge']}</span>
@@ -975,14 +941,18 @@ def build_html(article: dict) -> str:
                 </div>
             </div>
 
-        </article>
-    </div>
-
-    <footer>
-        <div class="footer-rule"><span>&#x25C6;</span></div>
-        <p>&copy; 2026 Gentleman&#x2019;s Whiskey Guide. All rights reserved.</p>
-    </footer>
-
+        """)
+    return f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{page_title} | Gentleman's Whiskey Guide</title>
+    <meta name="description" content="{page_title}。ウイスキー選びに迷ったらここへ。Amazonで今すぐチェック。">
+    <style>{CSS}</style>
+</head>
+<body>
+{content}
 </body>
 </html>
 """
