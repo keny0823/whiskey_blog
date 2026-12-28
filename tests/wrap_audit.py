@@ -6,10 +6,10 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(root))
-from whiskey_layout import _JP_TERMS
+from whiskey_layout import _JP_TERMS, _EDITORIAL_PLAN
 
 WIDTHS = (390, 768, 900, 1024, 1280, 1366, 1440, 1600, 1920)
-js=r"""(terms)=>{let sentenceBreaks=[],sentenceErrors=[],over=document.documentElement.scrollWidth-innerWidth,bad=[...document.images].filter(x=>!x.naturalWidth).length,split=[],punct=[],orphans=[],count=0,exact=[];
+js=r"""({terms,plan})=>{let sentenceBreaks=[],sentenceErrors=[],over=document.documentElement.scrollWidth-innerWidth,bad=[...document.images].filter(x=>!x.naturalWidth).length,split=[],punct=[],orphans=[],count=0,exact=[];
 for(let d of document.querySelectorAll('main .jp-unit')){
  const rects=[...d.getClientRects()].filter(x=>x.width>0 && x.height>0);
  if(rects.length<1)continue;
@@ -48,21 +48,21 @@ for(const el of document.querySelectorAll('main p,main h1:not(.sr),main h2,main 
     if(r.width&&r.height)chars.push({ch,y:Math.round(r.y),node,i});
    }
   }
-  const opens='\u300c\u300e\uff08\u3010\u3008\u300a\u3014\u3016\u3018\u301a(',closes='\u300d\u300f\uff09\u3011\u3009\u300b\u3015\u3017\u3019\u301b)',st=[];
+  const key=chars.map(c=>c.ch).join(''),expected=new Set(plan[key]||[]),reviewed=Object.hasOwn(plan,key);
+  const opens='\u300c\u300e\uff08\u3010\u3008\u300a\u3014\u3016\u3018\u301a(',closes='\u300d\u300f\uff09\u3011\u3009\u300b\u3015\u3017\u3019\u301b)',stack=[];
   for(let i=0;i<chars.length-1;i++){
    const c=chars[i],n=chars[i+1];
-   if(opens.includes(c.ch))st.push(closes[opens.indexOf(c.ch)]);
-   else if(st.length&&st.at(-1)===c.ch)st.pop();
-   else if(c.ch==='\u3001'){
-    const between=document.createRange();between.setStart(c.node,c.i+1);between.setEnd(n.node,n.i);
-    if(between.cloneContents().querySelector('br'))sentenceErrors.push({text:el.textContent.slice(0,100),unexpectedCommaBreak:true});
+   if(opens.includes(c.ch))stack.push(closes[opens.indexOf(c.ch)]);
+   else if(stack.length&&stack.at(-1)===c.ch)stack.pop();
+   const between=document.createRange();between.setStart(c.node,c.i+1);between.setEnd(n.node,n.i);
+   const explicit=!!between.cloneContents().querySelector('br');
+   if(explicit){
+    sentenceBreaks.push([c.y,n.y]);
+    if(c.ch==='\u3001'||stack.length||n.y<=c.y||(reviewed&&!expected.has(i+1)))
+     sentenceErrors.push({text:el.textContent.slice(0,100),end:c.ch,next:n.ch,unexpectedBreak:true});
    }
-   else if(!st.length&&'\u3002\uff01\uff1f'.includes(c.ch)){
-    const between=document.createRange();between.setStart(c.node,c.i+1);between.setEnd(n.node,n.i);
-    const explicit=!!between.cloneContents().querySelector('br');
-    sentenceBreaks.push([c.y,n.y,explicit]);
-    if(n.y<=c.y||!explicit)sentenceErrors.push({text:el.textContent.slice(0,100),end:c.ch,next:n.ch,y:c.y,nextY:n.y,explicit});
-   }
+   if(expected.has(i+1)&&!explicit)
+    sentenceErrors.push({text:el.textContent.slice(0,100),end:c.ch,next:n.ch,missingReviewedBreak:true});
   }
  }
  let ss=[...lines.values()].map(row=>row.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')).filter(Boolean);
@@ -107,7 +107,7 @@ def main():
                     pg.wait_for_function("Array.from(document.images).every(i=>i.complete)",timeout=15000)
                     if mode == 'fallback':
                         pg.add_style_tag(content='main,main *{word-break:normal!important}')
-                    data=pg.evaluate(js, terms)
+                    data=pg.evaluate(js, dict(terms=terms,plan=_EDITORIAL_PLAN))
                     count += data['count']
                     sentence_count += len(data['sentenceBreaks'])
                     for term, ys in data['exact']:
@@ -116,7 +116,7 @@ def main():
                     if f.name=='index.html':
                         expected = 'normal' if mode=='fallback' or not data['autoPhrase'] else 'auto-phrase'
                         failures = failures or data['copyBreak']!=expected
-                    print(mode,w,f.relative_to(root),'units',data['count'],'over',data['over'],'split',len(data['split']),'punct',len(data['punct']),'orphans',len(data['orphans']),'sentences',len(data['sentenceBreaks']),'sentence errors',len(data['sentenceErrors']),flush=True)
+                    print(mode,w,f.relative_to(root),'units',data['count'],'over',data['over'],'split',len(data['split']),'punct',len(data['punct']),'orphans',len(data['orphans']),'editorial breaks',len(data['sentenceBreaks']),'editorial errors',len(data['sentenceErrors']),flush=True)
                     if failures:
                         issues.append((mode,w,str(f.relative_to(root)),data))
                 pg.close()

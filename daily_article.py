@@ -936,7 +936,7 @@ def build_html(article: dict) -> str:
                 <h2 class="section-heading">{article['summary_title']}</h2>
                 <p>{article['summary_body']}</p>
                 <div class="cta-block">
-                    <p class="cta-lead"><strong>&#x3055;&#x3089;&#x306B;&#x8A73;&#x3057;&#x3044;&#x300C;&#x5927;&#x4EBA;&#x306E;&#x98F2;&#x307F;&#x65B9;&#x300D;&#x3092;&#x77E5;&#x308A;&#x305F;&#x3044;&#x65B9;&#x306F;&#x3001;<br>&#x3053;&#x3061;&#x3089;&#x306E;&#x30AC;&#x30A4;&#x30C9;&#x3082;&#x304A;&#x3059;&#x3059;&#x3081;&#x3067;&#x3059;&#x3002;</strong></p>
+                    <p class="cta-lead"><strong>&#x3055;&#x3089;&#x306B;&#x8A73;&#x3057;&#x3044;&#x300C;&#x5927;&#x4EBA;&#x306E;&#x98F2;&#x307F;&#x65B9;&#x300D;&#x3092;&#x77E5;&#x308A;&#x305F;&#x3044;&#x65B9;&#x306F;&#x3001;&#x3053;&#x3061;&#x3089;&#x306E;&#x30AC;&#x30A4;&#x30C9;&#x3082;&#x304A;&#x3059;&#x3059;&#x3081;&#x3067;&#x3059;&#x3002;</strong></p>
                     <a href="./product.html" class="btn-cta">&#x5927;&#x4EBA;&#x306E;&#x30A6;&#x30A4;&#x30B9;&#x30AD;&#x30FC;&#x5165;&#x9580;&#x66F8;&#xFF08;&#x516C;&#x5F0F;&#x30AC;&#x30A4;&#x30C9;&#xFF09;&#x3092;&#x898B;&#x308B; &nbsp;&#x203A;</a>
                 </div>
             </div>

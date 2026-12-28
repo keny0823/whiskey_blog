@@ -1,64 +1,67 @@
-"""Regression checks for generated and existing Japanese sentence boundaries."""
+"""Editorial paragraph regression: deliberate human choices, not punctuation counts."""
 from pathlib import Path
-import sys
-import unittest
-
+import re, sys, unittest
 root = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(root))
-from whiskey_layout import format_sentence_breaks, frame, standalone
+from whiskey_layout import format_editorial_breaks, editorial_text_positions, frame, standalone, pages, _EDITORIAL_PLAN
+from build_blog import md_to_html
 
-BR = '<br class="sentence-break">'
+BR = '<br class="editorial-break">'
+from collections import Counter
+EXPECTED = {'article1':7,'article2':6,'article3':7,'article4':5,'article5':7,'article6':3,'article7':9,'index':1,'product':5}
 
-class SentenceBreakTest(unittest.TestCase):
-    def check(self, source, expected):
-        rendered = format_sentence_breaks(source)
-        self.assertEqual(rendered, expected)
-        self.assertEqual(rendered.replace(BR, ''), source)
-        self.assertEqual(format_sentence_breaks(rendered), rendered)
+class EditorialBreakTest(unittest.TestCase):
+    def test_unknown_paragraph_flows(self):
+        source = '<p>\u3053\u308c\u306f\u4e00\u6587\u3067\u3059\u3002\u305d\u306e\u6b21\u306e\u6587\u3067\u3059\u3002\u3057\u304b\u3057\u3001\u305d\u308c\u3082\u4e00\u3064\u306e\u610f\u898b\u3067\u3059\u3002</p>'
+        self.assertEqual(format_editorial_breaks(source),source)
 
-    def test_sentence_boundaries(self):
-        s = '<p>\u4e00\u672c\u3067\u3059\u3002\u6b21\u306e\u6587\u3067\u3059\u3002</p>'
-        self.check(s, s.replace('\u3002\u6b21', '\u3002'+BR+'\u6b21'))
+    def test_explicit_author_choice(self):
+        source = '<p>\u5b8c\u4e86\u3002'+BR+'\u6b21\u306e\u8a71\u3002</p>'
+        self.assertEqual(format_editorial_breaks(source),source)
+        for output in (frame(source), standalone('<h1>\u4f8b</h1>'+source)):
+            self.assertEqual(output.count(BR),1)
 
-    def test_quoted_parenthetical_and_decimal(self):
-        s = '<p>\u300c\u4f8b\u6587\u3002\u300d\u3068\u3044\u3046\u3002\u6b21\u306f\uff08\u4f8b\u3002\uff09\u6570\u5024 4.5\u3002</p>'
-        self.check(s, s.replace('\u3046\u3002\u6b21', '\u3046\u3002'+BR+'\u6b21'))
+    def test_all_reviewed_regressions(self):
+        seen=Counter()
+        for f in (root/'public').rglob('*.html'):
+            with self.subTest(path=f):
+                source=f.read_text(encoding='utf8')
+                self.assertEqual(format_editorial_breaks(source),source)
+                self.assertEqual((root/'docs'/f.relative_to(root/'public')).read_text(encoding='utf8'),source)
+                self.assertEqual(source.count(BR),EXPECTED.get(f.stem,source.count(BR)))
+                seen[f.stem]=source.count(BR)
+                self.assertNotIn('class="sentence-break"', source)
+                for m in re.finditer(r'<(p|li)\b[^>]*>(.*?)</\1>',source,re.S):
+                    body=m.group(2)
+                    key,_ = editorial_text_positions(body)
+                    if key in _EDITORIAL_PLAN:
+                        pieces=body.split(BR)
+                        offsets=[];count=0
+                        for piece in pieces[:-1]:
+                            count+=len(editorial_text_positions(piece)[0]);offsets.append(count)
+                        self.assertEqual(offsets,_EDITORIAL_PLAN[key])
+                        self.assertTrue(all(key[i-1]!='\u3001' for i in offsets))
+        for name,n in EXPECTED.items():self.assertEqual(seen[name],n)
 
-    def test_inline_and_url(self):
-        s = '<p><strong>\u5b8c\u4e86\u3002</strong><a href="https://example.org/4.5">\u6b21\u306e\u6587\u3002</a></p>'
-        self.check(s, s.replace('</strong><a', '</strong>'+BR+'<a'))
+    def test_source_generation_roundtrip(self):
+        articles=[]
+        outputs={}
+        for f in sorted((root/'content').glob('*.md')):
+            raw=f.read_text(encoding='utf8')
+            title=re.search(r'^# (.*?)$',raw,re.M).group(1)
+            body,desc=md_to_html(raw,{'products':{},'content':{}})
+            if f.stem=='product':
+                outputs['product']=frame('<article>'+body+'</article>','product')
+                continue
+            articles.append(dict(order=f.stem,url=f.stem+'.html',title=title,description=desc,desc=desc[:80]+('...' if len(desc)>80 else ''),body=body))
+        outputs.update(pages(articles))
+        for name,n in EXPECTED.items():self.assertEqual(outputs[name].count(BR),n,name)
 
-    def test_explicit_source_line(self):
-        s = '<p>\u300c\u8a71\u2026\u300d\n\u6b21\u306e\u6587\u3002</p>'
-        self.check(s, s.replace('\n', BR+'\n'))
+    def test_two_user_examples(self):
+        html=(root/'public'/'article4.html').read_text(encoding='utf8')
+        pairs=[('\u4e00\u672c\u3067\u3059\u3002','\u5f37\u70c8\u306a\u30d4\u30fc\u30c8\u30b9\u30e2\u30fc\u30af'),('\u3068\u8a00\u308f\u308c\u308b\u6240\u4ee5\u3002','\u3057\u304b\u3057\u3001\u4e00\u5ea6\u30cf\u30de\u308b\u3068')]
+        text=re.sub('<[^>]*>','',html.replace(BR,'|')).replace('\n','')
+        for end,start in pairs:self.assertIn(end+'|'+start,text)
 
-    def test_comma_never_forces_line(self):
-        s = '<p>\u305d\u3057\u3066\u3001\n\u6b21\u306e\u8a71\u3002</p>'
-        self.check(s, s)
-
-    def test_conjunction(self):
-        s = '<p>\u4e00\u672c\u3067\u3059\u3002\u3057\u304b\u3057\u3001\u6b21\u306e\u6587\u3067\u3059\u3002</p>'
-        self.check(s, s.replace('\u3002\u3057', '\u3002'+BR+'\u3057'))
-        s = '<p>\u30b9\u30c8\u30ec\u30fc\u30c8\u3001\u307e\u305f\u306f\u6c34\u3002</p>'
-        self.check(s, s)
-
-    def test_existing_break(self):
-        s = '<p>\u5b8c\u4e86\u3002<br>\u6b21\u306e\u6587\u3002</p>'
-        self.check(s, s)
-
-    def test_frame_and_standalone(self):
-        body = '<h1>\u4f8b</h1><p>\u5b8c\u4e86\u3002\u6b21\u306e\u6587\u3002</p>'
-        for html in (frame(body), standalone(body)):
-            self.assertEqual(html.count(BR), 1)
-            self.assertIn('jp-unit', html)
-
-    def test_existing_output(self):
-        for path in (root/'public').rglob('*.html'):
-            with self.subTest(path=path):
-                source = path.read_text(encoding='utf8')
-                self.assertEqual(format_sentence_breaks(source), source)
-                self.assertEqual((root/'docs'/path.relative_to(root/'public')).read_text(encoding='utf8'), source)
-
-if __name__ == '__main__':
-    unittest.main()
+if __name__=='__main__':unittest.main()

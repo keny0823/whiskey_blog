@@ -111,64 +111,54 @@ def _jp_units(text):
 
 
 
-def format_sentence_breaks(body):
-    """Preserve sentence boundaries and authored prose line breaks without altering text.
+# Existing pages use a human-reviewed list of exact paragraph text and
+# semantic boundaries. New articles can explicitly author a break inside a
+# paragraph with <br class="editorial-break">. Punctuation is never a rule.
+import json
+import html as _html
+_EDITORIAL_PLAN = json.loads(Path(__file__).with_name('editorial_layout.json').read_text(encoding='utf8'))
 
-    Only visible paragraph/list-item text is considered. Japanese quotation and
-    parenthesis contents do not split; URLs, attributes and decimal points are
-    untouched. Existing explicit line breaks are retained.
-    """
+
+def editorial_text_positions(fragment):
+    """Visible, whitespace-insensitive text and offsets into the original HTML."""
+    chars, ranges = [], []
+    for token in re.finditer(r'<[^>]+>|&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);|[^<&]+|[<&]', fragment):
+        value=token.group()
+        if value.startswith('<'): continue
+        if value.startswith('&') and value.endswith(';'):
+            for ch in _html.unescape(value):
+                if not ch.isspace():
+                    chars.append(ch);ranges.append((token.start(),token.end()))
+        else:
+            for i,ch in enumerate(value):
+                if not ch.isspace():
+                    chars.append(ch);ranges.append((token.start()+i,token.start()+i+1))
+    return ''.join(chars),ranges
+
+
+def format_editorial_breaks(body):
+    """Apply only explicitly reviewed paragraph boundaries; leave other text flowing."""
     def block(match):
-        opening, text, closing = match.groups()
-        units = list(re.finditer(r'<[^>]+>|&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);|[^<&]+|[<&]', text))
-        opens = '「『（【〈《〔〖〘〚('
-        closes = '」』）】〉》〕〗〙〛)'
-        pairs = dict(zip(opens, closes))
-        stack = []
-        pending = None
-        authored = None
-        last = ''
-        inserts = []
-        for token in units:
-            value = token.group()
-            if value.startswith('<'):
-                if re.match(r'<br\b', value, flags=re.I):
-                    pending = authored = None
-                    last = ''
-                elif re.match(r'</', value) and pending is not None:
-                    pending = token.end()
-                elif re.match(r'</', value) and authored is not None:
-                    authored = token.end()
-                continue
-            if value.startswith('&') and value.endswith(';'):
-                if pending is not None:
-                    inserts.append(pending)
-                pending = authored = None
-                last = value
-                continue
-            for i, ch in enumerate(value):
-                pos = token.start()+i
-                if ch.isspace():
-                    if ch == '\n' and not stack and last and last in '\u3002\uff01\uff1f\u2026\u300d\u300f':
-                        if pending is None:
-                            authored = pos
-                    continue
-                if pending is not None:
-                    inserts.append(pending)
-                elif authored is not None:
-                    inserts.append(authored)
-                pending = authored = None
-                if ch in pairs:
-                    stack.append(pairs[ch])
-                elif stack and ch == stack[-1]:
-                    stack.pop()
-                elif not stack and ch in '\u3002\uff01\uff1f':
-                    pending = pos+1
-                last = ch
-        for pos in sorted(set(inserts), reverse=True):
-            text = text[:pos]+'<br class="sentence-break">'+text[pos:]
+        opening,text,closing=match.group(1),match.group(3),match.group(4)
+        key,positions=editorial_text_positions(text)
+        inserts=[]
+        for boundary in _EDITORIAL_PLAN.get(key,[]):
+            if not 0 < boundary < len(positions):
+                raise ValueError('Editorial boundary outside reviewed paragraph')
+            if key[boundary-1]=='\u3001':
+                raise ValueError('Editorial boundary cannot follow a comma')
+            end=positions[boundary-1][1]
+            start=positions[boundary][0]
+            between=text[end:start]
+            if re.search(r'<br\b',between,re.I):continue
+            # Insert after closing inline markup and before the next open tag.
+            end+=len(re.match(r'(?:</[^>]+>)*',between).group())
+            inserts.append(end)
+        for pos in sorted(set(inserts),reverse=True):
+            text=text[:pos]+'<br class="editorial-break">'+text[pos:]
         return opening+text+closing
-    return re.sub(r'(<(?:p|li)\b[^>]*>)(.*?)(</(?:p|li)>)', block, body, flags=re.S|re.I)
+    return re.sub(r'(<(p|li)\b[^>]*>)(.*?)(</\2>)',
+                  block,body,flags=re.S|re.I)
 
 
 def format_japanese_prose(body):
@@ -181,7 +171,7 @@ def format_japanese_prose(body):
 
 
 def frame(body, name=''):
-    body = format_sentence_breaks(body)
+    body = format_editorial_breaks(body)
     body = format_japanese_prose(body)
     active = nav.replace(f'href="{name}.html"', f'aria-current="page" href="{name}.html"')
     return f'''<header><div class="width bar"><a class="logo" href="index.html">Whiskey <i>Guide</i></a>
@@ -192,7 +182,7 @@ def frame(body, name=''):
 
 
 def normalize_article_paragraphs(body):
-    """Keep source paragraphs together; sentence breaks are restored by frame()."""
+    """Merge soft source line wraps; preserve blank-line paragraphs and explicit editorial breaks."""
     body = re.sub(r'(?m)^([ \t]*)(<strong>[^\r\n]*?)\r?$', r'\1<p>\2</p>', body)
     return re.sub(r'</p>\r?\n[ \t]*<p>', '\n', body)
 
