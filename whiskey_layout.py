@@ -110,6 +110,67 @@ def _jp_units(text):
     return ''.join(parts)
 
 
+
+def format_sentence_breaks(body):
+    """Preserve sentence boundaries and authored prose line breaks without altering text.
+
+    Only visible paragraph/list-item text is considered. Japanese quotation and
+    parenthesis contents do not split; URLs, attributes and decimal points are
+    untouched. Existing explicit line breaks are retained.
+    """
+    def block(match):
+        opening, text, closing = match.groups()
+        units = list(re.finditer(r'<[^>]+>|&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);|[^<&]+|[<&]', text))
+        opens = '「『（【〈《〔〖〘〚('
+        closes = '」』）】〉》〕〗〙〛)'
+        pairs = dict(zip(opens, closes))
+        stack = []
+        pending = None
+        authored = None
+        last = ''
+        inserts = []
+        for token in units:
+            value = token.group()
+            if value.startswith('<'):
+                if re.match(r'<br\b', value, flags=re.I):
+                    pending = authored = None
+                    last = ''
+                elif re.match(r'</', value) and pending is not None:
+                    pending = token.end()
+                elif re.match(r'</', value) and authored is not None:
+                    authored = token.end()
+                continue
+            if value.startswith('&') and value.endswith(';'):
+                if pending is not None:
+                    inserts.append(pending)
+                pending = authored = None
+                last = value
+                continue
+            for i, ch in enumerate(value):
+                pos = token.start()+i
+                if ch.isspace():
+                    if ch == '\n' and not stack and last and last in '\u3002\uff01\uff1f\u2026\u300d\u300f':
+                        if pending is None:
+                            authored = pos
+                    continue
+                if pending is not None:
+                    inserts.append(pending)
+                elif authored is not None:
+                    inserts.append(authored)
+                pending = authored = None
+                if ch in pairs:
+                    stack.append(pairs[ch])
+                elif stack and ch == stack[-1]:
+                    stack.pop()
+                elif not stack and ch in '\u3002\uff01\uff1f':
+                    pending = pos+1
+                last = ch
+        for pos in sorted(set(inserts), reverse=True):
+            text = text[:pos]+'<br class="sentence-break">'+text[pos:]
+        return opening+text+closing
+    return re.sub(r'(<(?:p|li)\b[^>]*>)(.*?)(</(?:p|li)>)', block, body, flags=re.S|re.I)
+
+
 def format_japanese_prose(body):
     """Markup for natural wrapping with a proper-word fallback in browsers without auto-phrase."""
     # Frame HTML is a controlled fragment. Split tags verbatim, never alter URLs,
@@ -120,6 +181,7 @@ def format_japanese_prose(body):
 
 
 def frame(body, name=''):
+    body = format_sentence_breaks(body)
     body = format_japanese_prose(body)
     active = nav.replace(f'href="{name}.html"', f'aria-current="page" href="{name}.html"')
     return f'''<header><div class="width bar"><a class="logo" href="index.html">Whiskey <i>Guide</i></a>
@@ -130,7 +192,7 @@ def frame(body, name=''):
 
 
 def normalize_article_paragraphs(body):
-    """Let one source paragraph reflow; only blank lines form separate prose paragraphs."""
+    """Keep source paragraphs together; sentence breaks are restored by frame()."""
     body = re.sub(r'(?m)^([ \t]*)(<strong>[^\r\n]*?)\r?$', r'\1<p>\2</p>', body)
     return re.sub(r'</p>\r?\n[ \t]*<p>', '\n', body)
 

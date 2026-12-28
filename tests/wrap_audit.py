@@ -8,8 +8,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root))
 from whiskey_layout import _JP_TERMS
 
-WIDTHS = (390, 768, 1024, 1280, 1440)
-js="""(terms)=>{let over=document.documentElement.scrollWidth-innerWidth,bad=[...document.images].filter(x=>!x.naturalWidth).length,split=[],punct=[],orphans=[],count=0,exact=[];
+WIDTHS = (390, 768, 900, 1024, 1280, 1366, 1440, 1600, 1920)
+js=r"""(terms)=>{let sentenceBreaks=[],sentenceErrors=[],over=document.documentElement.scrollWidth-innerWidth,bad=[...document.images].filter(x=>!x.naturalWidth).length,split=[],punct=[],orphans=[],count=0,exact=[];
 for(let d of document.querySelectorAll('main .jp-unit')){
  const rects=[...d.getClientRects()].filter(x=>x.width>0 && x.height>0);
  if(rects.length<1)continue;
@@ -23,7 +23,7 @@ for(const el of document.querySelectorAll('main p,main h1:not(.sr),main h2,main 
  const lines=new Map(),tree=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;
  while(t=tree.nextNode()){
   for(let i=0;i<t.length;i++){
-   let ch=t.textContent[i];if(/\\s/.test(ch))continue;
+   let ch=t.textContent[i];if(/\s/.test(ch))continue;
    const r=document.createRange();r.setStart(t,i);r.setEnd(t,i+1);
    const b=r.getBoundingClientRect();if(!b.width||!b.height)continue;
    const y=Math.round(b.y),item=lines.get(y)||[];item.push([b.x,ch]);lines.set(y,item);
@@ -39,6 +39,32 @@ for(const el of document.querySelectorAll('main p,main h1:not(.sr),main h2,main 
    if(ys.length>1)split.push({text:term,ys});
   }
  }
+ if(el.matches('p,li')){
+  const chars=[],walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node;
+  while(node=walk.nextNode()){
+   for(let i=0;i<node.length;i++){
+    const ch=node.textContent[i];if(/\s/.test(ch))continue;
+    const range=document.createRange();range.setStart(node,i);range.setEnd(node,i+1);const r=range.getBoundingClientRect();
+    if(r.width&&r.height)chars.push({ch,y:Math.round(r.y),node,i});
+   }
+  }
+  const opens='\u300c\u300e\uff08\u3010\u3008\u300a\u3014\u3016\u3018\u301a(',closes='\u300d\u300f\uff09\u3011\u3009\u300b\u3015\u3017\u3019\u301b)',st=[];
+  for(let i=0;i<chars.length-1;i++){
+   const c=chars[i],n=chars[i+1];
+   if(opens.includes(c.ch))st.push(closes[opens.indexOf(c.ch)]);
+   else if(st.length&&st.at(-1)===c.ch)st.pop();
+   else if(c.ch==='\u3001'){
+    const between=document.createRange();between.setStart(c.node,c.i+1);between.setEnd(n.node,n.i);
+    if(between.cloneContents().querySelector('br'))sentenceErrors.push({text:el.textContent.slice(0,100),unexpectedCommaBreak:true});
+   }
+   else if(!st.length&&'\u3002\uff01\uff1f'.includes(c.ch)){
+    const between=document.createRange();between.setStart(c.node,c.i+1);between.setEnd(n.node,n.i);
+    const explicit=!!between.cloneContents().querySelector('br');
+    sentenceBreaks.push([c.y,n.y,explicit]);
+    if(n.y<=c.y||!explicit)sentenceErrors.push({text:el.textContent.slice(0,100),end:c.ch,next:n.ch,y:c.y,nextY:n.y,explicit});
+   }
+  }
+ }
  let ss=[...lines.values()].map(row=>row.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')).filter(Boolean);
  ss.forEach((l,i)=>{
   if('、。，．！？）］｝〉》」』】〕〗〙〛!?.,:;)]}'.includes(l[0])&&i>0)punct.push({line:l,body:el.textContent.slice(0,65)});
@@ -46,7 +72,7 @@ for(const el of document.querySelectorAll('main p,main h1:not(.sr),main h2,main 
  });
  if(ss.length>1&&ss.at(-1).length<=1)orphans.push({lines:ss,body:el.textContent.slice(0,65)});
 }
-return {over,bad,split,punct,orphans,count,exact,autoPhrase:CSS.supports('word-break','auto-phrase'),copyBreak:document.querySelector('.copy p')?getComputedStyle(document.querySelector('.copy p')).wordBreak:null}}"""
+return {sentenceBreaks,sentenceErrors,over,bad,split,punct,orphans,count,exact,autoPhrase:CSS.supports('word-break','auto-phrase'),copyBreak:document.querySelector('.copy p')?getComputedStyle(document.querySelector('.copy p')).wordBreak:null}}"""
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -63,6 +89,7 @@ def main():
     issues = []
     found = {}
     totals = {}
+    sentences = {}
     with sync_playwright() as p:
         options = dict(headless=True, args=['--no-first-run','--disable-background-networking'])
         if browser:
@@ -70,6 +97,7 @@ def main():
         b = p.chromium.launch(**options)
         for mode in ('native', 'fallback'):
             count = 0
+            sentence_count = 0
             for w in WIDTHS:
                 pg = b.new_page(viewport={'width':w,'height':1000})
                 pg.route(re.compile('^https?://'),lambda route:route.abort())
@@ -81,20 +109,22 @@ def main():
                         pg.add_style_tag(content='main,main *{word-break:normal!important}')
                     data=pg.evaluate(js, terms)
                     count += data['count']
+                    sentence_count += len(data['sentenceBreaks'])
                     for term, ys in data['exact']:
                         found[term] = found.get(term,0)+1
-                    failures = data['over']>1 or data['bad'] or data['split'] or data['punct'] or data['orphans']
+                    failures = data['over']>1 or data['bad'] or data['split'] or data['punct'] or data['orphans'] or data['sentenceErrors']
                     if f.name=='index.html':
                         expected = 'normal' if mode=='fallback' or not data['autoPhrase'] else 'auto-phrase'
                         failures = failures or data['copyBreak']!=expected
-                    print(mode,w,f.relative_to(root),'units',data['count'],'over',data['over'],'split',len(data['split']),'punct',len(data['punct']),'orphans',len(data['orphans']),flush=True)
+                    print(mode,w,f.relative_to(root),'units',data['count'],'over',data['over'],'split',len(data['split']),'punct',len(data['punct']),'orphans',len(data['orphans']),'sentences',len(data['sentenceBreaks']),'sentence errors',len(data['sentenceErrors']),flush=True)
                     if failures:
                         issues.append((mode,w,str(f.relative_to(root)),data))
                 pg.close()
             totals[mode] = count
+            sentences[mode] = sentence_count
         b.close()
     missing = sorted(set(args.term+['アイラ島'])-set(found))
-    result = dict(pages=len(files), screens=len(files)*len(WIDTHS)*2, totals=totals, issues=issues, required_terms_missing=missing, seen_terms=found)
+    result = dict(pages=len(files), screens=len(files)*len(WIDTHS)*2, totals=totals, sentences=sentences, issues=issues, required_terms_missing=missing, seen_terms=found)
     if args.report:
         args.report.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
     print('SUMMARY',json.dumps({**result,'issues':len(issues),'seen_terms':len(found)},ensure_ascii=False),flush=True)
