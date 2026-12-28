@@ -40,8 +40,9 @@ section h2:after{content:"";height:1px;background:var(--line);flex:1}
 footer{background:#172f29;color:white;padding:48px 0;margin-top:60px}
 footer i,footer small{color:#deb680!important}
 footer small{text-align:right;font-weight:400}
-.cover{grid-template-columns:1fr 46%;gap:6%;border-bottom:1px solid var(--line);padding-bottom:40px;margin-bottom:48px}
+.cover{grid-template-columns:minmax(0,1fr) 46%;gap:6%;border-bottom:1px solid var(--line);padding-bottom:40px;margin-bottom:48px}
 .cover h1{font-size:clamp(28px,2.75vw,41px);margin-top:24px;line-height:1.45;text-wrap:pretty;line-break:strict;word-break:auto-phrase}
+.cover>div{min-width:0}
 .cover>div+div{height:380px;background:#efebe1}
 .cover img{object-position:center 55%}
 .reading{display:grid;grid-template-columns:26% 65%;gap:8%;max-width:1070px;margin:auto}
@@ -99,8 +100,8 @@ footer small{display:block;text-align:left;margin-top:16px}
 .product-card img{width:94px;height:94px}
 }
 .scene,.photo:has(.pic7){position:relative}
-.cover h1 span{display:inline-block}
-.copy p{text-wrap:wrap;line-height:1.85;line-break:strict}
+.cover h1 span:not(.jp-unit){display:inline-block}
+.copy p{text-wrap:pretty;line-height:1.85;line-break:strict;word-break:auto-phrase}
 
 .intro{max-width:900px;margin:48px auto;border-bottom:1px solid var(--line);padding-bottom:32px}
 
@@ -117,3 +118,11 @@ footer small{display:block;text-align:left;margin-top:16px}
 .btn-sub{display:block;font-size:13px}
 .whiskey-card h2{margin-top:0}
 
+
+/* Japanese article wrapping: keep lexical units, let paragraphs flow naturally. */
+main { line-break:strict; word-break:normal; overflow-wrap:break-word }
+@supports (word-break:auto-phrase) {
+    main { word-break:auto-phrase }
+}
+main :where(p,h1,h2,h3,li,aside a,small,.tag,.btn,.btn-amazon,.btn-cta) { line-break:strict; text-wrap:pretty }
+main .jp-unit { display:inline; white-space:nowrap }

@@ -10,7 +10,117 @@ nav = '<nav><a href="index.html">HOME</a>' + ''.join(
     f'<a href="article{i}.html">{cats[i]}</a>' for i in (1,2,3,4,7,5,6)) + '</nav>'
 
 
+
+_JP_TERMS = (
+    'アイラ島','アイラ・モルト','スコットランド','ジャパニーズ','スコッチウイスキー',
+    '角ハイボール','家飲み','飲み方','飲みやすい','価格破壊','正露丸','焼き鳥','刺身','初心者','香り','一杯','一本','魔法','プレゼント','銘柄','甘口','甘み','後味','入門書','電子書籍',
+    'グレンモーレンジィ','メーカーズマーク','サントリー','タリスカー','グレンフィディック',
+    'グレンリベット','マッカラン','モンキーショルダー','シーバスリーガル','ボウモア',
+    'アードベッグ','ラフロイグ','ラガヴーリン','バランタイン','ジョニーウォーカー',
+    'ブラックラベル','デュワーズ','ハイランドパーク','グレンドロナック','オールドパー',
+    'ジャパニーズハーモニー','シングルモルト','ブレンデッド','グレーンウイスキー','バーボン',
+    'ウイスキー','ハイボール','トゥワイスアップ','オン・ザ・ロック','カスクストレングス',
+    'ダブルカスク','シェリー樽','ピートスモーク','ピーテッド','ノンピート','ノンエイジ',
+    'テイスティング','バーテンダー','アルコールアタック','アルコール','キャラメル','バニラ',
+    'はちみつ','ハチミツ','蜂蜜','ミズナラ','コンビニ','ペアリング','ジンジャーエール','コーラ割り',
+    'グレンフィディック','シングルカスク','電子書籍','ウイスキーギフト','アフィリエイト',
+)
+_JP_SPECIAL = re.compile('|'.join(map(re.escape,sorted(set(_JP_TERMS),key=len,reverse=True)))+
+    r'|[0-9０-９][0-9０-９,，.．]*(?:円|年|本|歳|代|選|度|％|%)?(?:以下|以上|前後)?'
+    r'|[ァ-ヺー]+(?:・[ァ-ヺー]+)*')
+_JP_CHAR = re.compile(r'[\u3005\u3040-\u30ff\u3400-\u9fff]')
+_JP_CLOSE = '、。，．！？…・：；）］｝〉》」』】〕〗〙〛!?.,:;)]}”’'
+_JP_OPEN = '（［｛〈《「『【〔〖〘〚([{“‘'
+try:
+    from janome.tokenizer import Tokenizer
+    _jp_tokenizer = Tokenizer()
+except ImportError:
+    _jp_tokenizer = None
+
+
+def _jp_atoms(text):
+    """Tokenize visible prose without touching HTML attributes or entities."""
+    atoms=[]
+    def plain(chunk):
+        if not chunk: return
+        def fallback(piece):
+            for word in re.findall(r'[一-龯々〆ヵヶ]+|[ぁ-ゖ]+|[A-Za-z0-9]+|.',piece,re.S):
+                atoms.append((word,['名詞','','','']))
+        # Preserve whitespace that the Japanese morphological analyzer may omit.
+        for piece in re.split(r'(\s+)',chunk):
+            if not piece: continue
+            if piece.isspace():
+                atoms.append((piece,['記号','空白','','']))
+            elif _jp_tokenizer:
+                ts=list(_jp_tokenizer.tokenize(piece))
+                if ''.join(t.surface for t in ts)!=piece:
+                    fallback(piece)
+                else:
+                    for t in ts:
+                        atoms.append((t.surface,t.part_of_speech.split(',')))
+            else:
+                fallback(piece)
+    pos=0
+    for match in _JP_SPECIAL.finditer(text):
+        plain(text[pos:match.start()])
+        special=match.group()
+        # A digit followed by a very long katakana group is uncommon: the general
+        # fallback allows the containing words to reflow.
+        if len(special)>14 and not special in _JP_TERMS:
+            plain(special)
+        else:
+            atoms.append((special,['名詞','固有名詞','','']))
+        pos=match.end()
+    plain(text[pos:])
+    return atoms
+
+
+def _jp_units(text):
+    """Readable small lexical/bunsetsu units; attached particles/punctuation stay with words."""
+    if not _JP_CHAR.search(text): return text
+    parts=[]
+    buf=''
+    prev=[]
+    def emit():
+        nonlocal buf
+        if buf:
+            # Preserve every original character; wrap only Japanese content, not whitespace.
+            if _JP_CHAR.search(buf):
+                parts.append('<span class="jp-unit">'+buf+'</span>')
+            else:
+                parts.append(buf)
+            buf=''
+    for value,pos in _jp_atoms(text):
+        if value.isspace():
+            emit();parts.append(value);prev=[];continue
+        cat=pos[0] if pos else ''
+        sub=pos[1] if len(pos)>1 else ''
+        punct=all(c in _JP_CLOSE for c in value)
+        attach=(cat in ('助詞','助動詞') or sub in ('接尾','非自立') or punct)
+        # Attach punctuation to the preceding word, keep opening marks with the next
+        # word, cap long groups so cards don't overflow on tablet/phone.
+        if buf and not attach and not all(c in _JP_OPEN for c in buf):
+            emit()
+        if buf and len(buf)+len(value)>16 and not punct and not all(c in _JP_OPEN for c in buf):
+            emit()
+        buf+=value
+        if punct: emit()
+        prev=pos
+    emit()
+    return ''.join(parts)
+
+
+def format_japanese_prose(body):
+    """Markup for natural wrapping with a proper-word fallback in browsers without auto-phrase."""
+    # Frame HTML is a controlled fragment. Split tags verbatim, never alter URLs,
+    # attributes, entities, existing image/heading markup or text contents.
+    body=re.sub(r'(<section><h2>)(.*?)(<small>)',r'\1<span class="section-label">\2</span>\3',body,flags=re.S)
+    chunks=re.split(r'(<[^>]+>|&(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]+);)',body)
+    return ''.join(c if c.startswith('<') or c.startswith('&') else _jp_units(c) for c in chunks)
+
+
 def frame(body, name=''):
+    body = format_japanese_prose(body)
     active = nav.replace(f'href="{name}.html"', f'aria-current="page" href="{name}.html"')
     return f'''<header><div class="width bar"><a class="logo" href="index.html">Whiskey <i>Guide</i></a>
     {active}<details><summary>メニュー</summary>{active}</details></div></header>
@@ -20,9 +130,9 @@ def frame(body, name=''):
 
 
 def normalize_article_paragraphs(body):
-    """Keep authored line breaks; only blank lines form separate prose paragraphs."""
+    """Let one source paragraph reflow; only blank lines form separate prose paragraphs."""
     body = re.sub(r'(?m)^([ \t]*)(<strong>[^\r\n]*?)\r?$', r'\1<p>\2</p>', body)
-    return re.sub(r'</p>\r?\n[ \t]*<p>', '<br>\n', body)
+    return re.sub(r'</p>\r?\n[ \t]*<p>', '\n', body)
 
 
 def reading(body, cover='', related=''):
