@@ -12,6 +12,7 @@ nav = '<nav><a href="index.html">HOME</a>' + ''.join(
 
 
 _JP_TERMS = (
+    'グリーンラベル','ブレンデッドモルト','オロロソシェリー樽','ブラウンフォーマンジャパン','クラガンモア','リンクウッド','カリラ',
     'アイラ島','アイラ・モルト','スコットランド','ジャパニーズ','スコッチウイスキー',
     '角ハイボール','家飲み','飲み方','飲みやすい','価格破壊','正露丸','焼き鳥','刺身','初心者','香り','一杯','一本','魔法','プレゼント','銘柄','甘口','甘み','後味','入門書','電子書籍',
     'グレンモーレンジィ','メーカーズマーク','サントリー','タリスカー','グレンフィディック',
@@ -255,7 +256,7 @@ def pages(articles):
         heading = heading.replace('「アイラ・モルト」','<span>「アイラ・モルト」</span>')
         image = ''
         match = re.search(r'<div[^>]*>\s*(<img [^>]*class="content-image"[^>]*>)\s*</div>', body)
-        if match and i >= 4:
+        if match and (i >= 4 or i == 0):
             css = 'scene' if i in (4,7) else ''
             tag = re.sub(' style="[^"]*"', '', match[1]).replace('loading="lazy"', 'loading="eager"')
             image = f'<div class="{css}">{tag}</div>'

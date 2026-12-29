@@ -26,6 +26,12 @@ PRODUCT_SOURCE_DIRS = [
 AMAZON_TAG = "keny0823-22"
 
 LOCAL_IMAGE_SPECS = {
+    "flow_whisky_20261229.jpg": {
+        "source": "flow_whisky_20261229.jpg",
+        "slug": "glenfiddich-green-label-comparison",
+        "alt": "洋梨と木片を添えた二つのウイスキーグラスの香味イメージ",
+        "title": "モルトの香味イメージ",
+    },
     "chita_washoku.png": {
         "source": "chita_washoku.png",
         "slug": "chita-japanese-food-pairing",
