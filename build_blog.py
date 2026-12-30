@@ -26,6 +26,12 @@ PRODUCT_SOURCE_DIRS = [
 AMAZON_TAG = "keny0823-22"
 
 LOCAL_IMAGE_SPECS = {
+    "flow_whisky_20261230.jpg": {
+        "source": "flow_whisky_20261230.jpg",
+        "slug": "ballantines-chivas-tasting-comparison",
+        "alt": "赤いリンゴと蜂蜜、干しブドウとカカオを添えた琥珀色のグラスの香味イメージ",
+        "title": "熟成ブレンデッドの香味イメージ",
+    },
     "flow_whisky_20261229.jpg": {
         "source": "flow_whisky_20261229.jpg",
         "slug": "glenfiddich-green-label-comparison",
