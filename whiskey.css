@@ -126,3 +126,20 @@ main { line-break:strict; word-break:normal; overflow-wrap:break-word }
 }
 main :where(p,h1,h2,h3,li,aside a,small,.tag,.btn,.btn-amazon,.btn-cta) { line-break:strict; text-wrap:pretty }
 main .jp-unit { display:inline; white-space:nowrap }
+
+/* Editorial tasting comparisons — only in the article body. */
+article .taste-compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:28px 0 32px}
+article .taste-card{min-width:0;background:#f2ede1;border:1px solid #d6cfbe;overflow:hidden}
+article .taste-photo{display:block;width:100%;height:auto;aspect-ratio:1.5;object-fit:cover}
+article .taste-left{object-position:8% 64%;object-fit:cover;aspect-ratio:1}
+article .taste-right{object-position:92% 64%;object-fit:cover;aspect-ratio:1}
+article .taste-text{padding:16px 18px 18px}
+article .taste-text small{font-size:11px;letter-spacing:.07em}
+article .taste-text h3{font-size:19px;line-height:1.5;margin:8px 0}
+article .taste-text p{font-size:14px;margin:0 0 8px;color:#635e54}
+article .taste-text b{display:block;font-size:14px;color:#91511f;line-height:1.55}
+article .taste-price{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 22px}
+article .taste-price>div{min-width:0;background:#f1ecde;border-top:2px solid #91511f;padding:15px}
+article .taste-price b{display:block;font-size:clamp(20px,4vw,28px);line-height:1.4;font-family:Georgia,"Yu Mincho",serif}
+article .taste-price span:not(.jp-unit){display:block;font-size:13px}
+@media(max-width:520px){article .taste-compare{gap:9px;margin:22px 0 28px}article .taste-text{padding:12px 10px}article .taste-text h3{font-size:15px}article .taste-text p,article .taste-text b{font-size:12px}article .taste-text small{font-size:9px}article .taste-price>div{padding:12px 9px}}
